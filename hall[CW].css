@@ -1,0 +1,100 @@
+/* Styles for the exhibition hall and the directory menu. Uses the colours from style.css. */
+
+/* Layout fix: when the chips row or the bottom bar is hidden, the grid used to slide <main>
+   into an auto-sized row and it collapsed. Pinning each region to its own row prevents that. */
+.top { grid-row: 1; }
+.chips { grid-row: 2; }
+main { grid-row: 3; }
+.bar { grid-row: 4; }
+
+body[data-page="hall"] .bar { display: none; }
+body[data-page="hall"] main { overflow: hidden; }
+
+/* menu button + directory drawer */
+#menuBtn { border: 1.5px solid var(--ink); border-radius: 99px; padding: 1px 16px; font-weight: 500; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 40; display: flex; justify-content: flex-end; background: rgba(24, 29, 39, .5); }
+.drawer-panel { position: relative; width: min(350px, 88vw); height: 100%; overflow: auto; padding: 60px 26px 30px; background: var(--wall); display: grid; align-content: start; gap: 4px; }
+.drawer h2 { font-weight: 700; font-size: 32px; line-height: 1.05; letter-spacing: -0.03em; }
+.drawer h3 { margin-top: 20px; font-size: 14px; font-weight: 500; color: var(--mute); }
+.drawer ul { list-style: none; padding: 0; }
+.drawer li a { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1.5px solid var(--line); text-decoration: none; font-size: 17px; }
+.drawer li a:hover { text-decoration: underline; text-decoration-color: var(--peg); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.drawer li small { color: var(--mute); font-size: 14px; align-self: center; }
+
+/* the hall */
+.hall { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; background: #e4eae5; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.hall-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
+
+/* soft, see-through glass used for hints and controls */
+.hall-glass {
+  background: rgba(24, 29, 39, .5);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .3);
+  color: #fff; text-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+  border-radius: 14px;
+}
+
+.hall-tips {
+  position: absolute; z-index: 4; left: 50%; top: 18px; transform: translateX(-50%);
+  width: min(440px, calc(100% - 28px)); padding: 16px 44px 14px 20px;
+  background: rgba(24, 29, 39, .5); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, .3); border-radius: 16px; color: #fff; text-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+  transition: opacity .8s ease;
+}
+.hall-tips.off { opacity: 0; pointer-events: none; }
+.hall-tips h2 { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+.hall-tips ul { list-style: none; padding: 0; display: grid; gap: 6px; }
+.tip-x { position: absolute; right: 12px; top: 8px; color: #fff; font-size: 24px; line-height: 1; }
+
+.hall-hud { position: absolute; z-index: 3; left: 14px; bottom: 14px; display: flex; gap: 8px; }
+.hall-hud .hall-glass { min-width: 40px; padding: 6px 14px; text-align: center; text-decoration: none; cursor: pointer; font-size: 14px; }
+.hall-hud [aria-pressed="true"] { background: var(--peg); }
+.hall-pad { position: absolute; z-index: 3; right: 14px; bottom: 14px; display: grid; gap: 8px; }
+.hall-pad .hall-glass { width: 54px; height: 54px; border-radius: 50%; font-size: 18px; touch-action: none; cursor: pointer; }
+.hall.inspecting .hall-hud, .hall.inspecting .hall-pad { display: none; }
+
+.hall-label { position: absolute; z-index: 3; left: 50%; bottom: 66px; transform: translateX(-50%); display: grid; justify-items: center; max-width: calc(100% - 150px); padding: 8px 18px; text-align: center; pointer-events: none; }
+.hall-label b { font-weight: 700; font-size: 17px; }
+.hall-label .dim { opacity: .85; font-size: 13px; }
+.hall-note { position: absolute; z-index: 3; left: 14px; top: 14px; max-width: min(360px, calc(100% - 28px)); padding: 10px 14px; font-size: 13px; }
+
+/* closer look */
+.hall-panel {
+  position: absolute; z-index: 5; right: 16px; top: 16px; bottom: 16px; width: min(340px, calc(100% - 32px));
+  overflow: auto; padding: 54px 22px 22px; display: grid; gap: 10px; align-content: start;
+  background: var(--wall); background: color-mix(in srgb, var(--wall) 86%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1.5px solid var(--line); border-radius: 6px; color: var(--ink);
+  -webkit-user-select: text; user-select: text;
+}
+.hall-panel[hidden] { display: none; }
+.hall-panel h2 { font-weight: 700; font-size: 30px; line-height: 1.05; letter-spacing: -0.03em; }
+.hall-panel .price { font-size: 22px; font-weight: 500; }
+.hall-panel .small, .hall-panel .cname { color: var(--mute); }
+.hall-panel .cname b { color: var(--ink); font-weight: 500; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.sw { width: 36px; height: 36px; border-radius: 50%; background: var(--c, #ccc); border: 3px solid var(--wall); box-shadow: 0 0 0 1.5px var(--line); }
+.sw.on { box-shadow: 0 0 0 2.5px var(--ink); }
+
+/* ---- phones, tablets, short screens ---- */
+.hall-hud .hall-glass, .hall-pad .hall-glass { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) { .hall-hud .hall-glass { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }
+@media (max-width: 700px) {
+  .hall-hud { left: 10px; bottom: 10px; gap: 6px; }
+  .hall-pad { right: 10px; bottom: 10px; }
+  .hall-label { bottom: 62px; }
+  .hall-tips { top: 10px; padding: 12px 40px 10px 16px; }
+  .hall-panel { top: auto; left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 55%; padding-top: 48px; }
+  .hall-panel h2 { font-size: 24px; }
+}
+@media (max-height: 520px) {
+  .hall-tips { top: 8px; padding: 8px 38px 8px 14px; font-size: 13px; }
+  .hall-tips h2 { display: none; }
+  .hall-pad .hall-glass { width: 46px; height: 46px; }
+  .hall-label { bottom: 12px; padding: 5px 14px; }
+  .hall-label .dim { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hall-glass, .hall-tips { background: rgba(24, 29, 39, .78); }
+}
+@media (prefers-reduced-motion: reduce) { .hall-tips { transition: none; } }
