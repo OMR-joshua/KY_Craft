@@ -12,9 +12,8 @@ There is no build step and no database. It is plain HTML, CSS and JavaScript, so
 - **Collection colours.** Add `color: "#c62f2f"` to a collection and its name appears in that colour on the close-up page.
 - **Colour options.** Items with a `colors` list show swatches when looked at closely, and the piece changes colour on the wall.
 - **Directory menu.** The Menu button lists the whole hall, each collection's own hall, the endless line, collections, wishlist and info.
-- **Endless line.** The flat view (`#/line`): the set loops forever in both directions, with inertia and a swing as you drag.
+- **Endless line.** The flat view (`#/line`): the set loops forever in both directions, with inertia, and the cards always sway gently on the line (only a device set to "reduce motion" turns that off). On the Collections line, tapping a collection card tears it off its peg, pulls the view into it, and opens that collection.
 - **Your own collections.** Add any collections (Lunar New Year, Flower collection, and so on). They appear as filter chips and as their own line under Collections.
-- **Gallery or List view.** The switch is in the bottom bar. Sway turns the idle swinging on and off.
 - **Prices in RM.** Written as plain numbers, shown as RM45.00.
 - **Ordering.** The Order button opens a WhatsApp message (or an email) already filled in with the piece and price.
 - **Wishlist.** Visitors can save pieces and send the whole list to you in one message. It is stored in their own browser.
@@ -93,11 +92,13 @@ data/shop.js      your shop: site info, collections, crafts, prices
 images/           your photos
 css/style.css     design of the site
 css/hall.css      design of the hall, hint card and menu
-js/app.js         pages, menu, wishlist, search, the endless line
+js/app.js         pages, menu, wishlist, search, the endless line and its tear-off transition
+js/vendor/        three.min.js, the 3D library used by the hall
 js/hall.js        the 3D exhibition hall
 ```
 
 ## Notes
 
 - Checkout is by message (WhatsApp or email), because a static site cannot take card payments by itself. If you later want online payment, Stripe Payment Links or a Malaysian gateway such as Billplz or SenangPay can be linked from the Order button.
-- The wishlist and view settings are saved in each visitor's browser only.
+- The wishlist is saved in each visitor's browser only.
+- Three.js is included in `js/vendor/three.min.js` (MIT licence, r128), so the hall does not depend on an outside server and works on slow or restricted phone connections.
