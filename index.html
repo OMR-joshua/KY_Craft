@@ -8,8 +8,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="hall.css">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/hall.css">
 </head>
 <body data-page="hall">
   <a class="skip" href="#main">Skip to content</a>
@@ -32,24 +32,19 @@
 
   <nav class="chips" id="chips" aria-label="Collections" hidden></nav>
 
-  <main id="main"></main>
+  <main id="main"><p class="empty">Opening the exhibition…</p><noscript><p class="empty">This site needs JavaScript switched on to show the exhibition.</p></noscript></main>
 
   <footer class="bar" id="bar">
     <span id="counter" class="counter">000 / 000</span>
     <span id="hint" class="hint"></span>
-    <span class="ctl">
-      <button id="swayBtn" type="button" aria-pressed="true">Sway</button>
-      <span class="sep">View</span>
-      <button type="button" data-view="gallery">Gallery</button>
-      <button type="button" data-view="list">List</button>
-    </span>
   </footer>
 
   <div id="overlay" hidden></div>
 
-  <script src="shop.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="hall.js"></script>
-  <script src="app.js"></script>
+  <!-- defer: the page shows straight away while these download (important on phone data). They still run in this order. -->
+  <script defer src="data/shop.js"></script>
+  <script defer src="js/vendor/three.min.js"></script>
+  <script defer src="js/hall.js"></script>
+  <script defer src="js/app.js"></script>
 </body>
 </html>
