@@ -33,14 +33,18 @@
     root.className = 'hall';
     host.append(root);
 
-    const fail = msg => {
-      root.innerHTML = `<p class="empty">${ctx.esc(msg)} <a href="#/line">Open the endless line instead</a>.</p>`;
+    const fail = (msg, why) => {
+      root.innerHTML = `<p class="empty">${ctx.esc(msg)} <a href="#/line">Open the endless line instead</a>.${why ? `<br><small>${ctx.esc(why)}</small>` : ''}</p>`;
       return { destroy() { root.remove(); } };
     };
-    if (!THREE) return fail('The 3D hall could not load. Check your connection.');
-    let renderer;
-    try { renderer = new THREE.WebGLRenderer({ antialias: true }); }
-    catch (e) { return fail('This browser cannot show the 3D hall.'); }
+    if (!THREE) return fail('The 3D hall could not load.', 'The file js/vendor/three.min.js was not found.');
+    // Some phones and tablets refuse smooth edges (antialiasing); try again without before giving up.
+    let renderer = null, why = '';
+    [true, false].some(aa => {
+      try { renderer = new THREE.WebGLRenderer({ antialias: aa }); return true; }
+      catch (e) { why = e && e.message ? e.message : String(e); return false; }
+    });
+    if (!renderer) return fail('This device could not start 3D graphics (WebGL).', why);
 
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const coarse = matchMedia('(pointer: coarse)').matches;
@@ -123,8 +127,9 @@
         g.globalCompositeOperation = 'source-over';
         g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h);
         if (!im) return;
-        const s = Math.max(w / im.width, h / im.height), dw = im.width * s, dh = im.height * s;
-        g.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh);
+        const iw = im.naturalWidth || im.width || 300, ih = im.naturalHeight || im.height || 400;   // some browsers report 0 for SVG
+        const s = Math.max(w / iw, h / ih), dw = iw * s, dh = ih * s;
+        try { g.drawImage(im, (w - dw) / 2, (h - dh) / 2, dw, dh); } catch (e) { /* unreadable picture: leave it blank */ }
         // No photo for this colour? Re-tint the main photo. (The first colour is the photo's own colour.)
         if (!alt && col && ent.color > 0 && col.hex) {
           g.globalCompositeOperation = 'color'; g.fillStyle = col.hex; g.fillRect(0, 0, w, h);
@@ -486,13 +491,17 @@
       camera.aspect = a; camera.fov = a < 0.8 ? 82 : a > 1.8 ? 60 : 68; camera.updateProjectionMatrix();
       if (mode === 'inspect' && cur && !tw) Object.assign(cam, inspectPose(cur));   // rotate the phone while looking closer
     };
-    const ro = new ResizeObserver(resize); ro.observe(root); resize();
+    let ro = null;
+    if (window.ResizeObserver) { ro = new ResizeObserver(resize); ro.observe(root); }
+    else { addEventListener('resize', resize); addEventListener('orientationchange', resize); }   // older tablets
+    resize();
     ents.forEach(loadEnt);
     raf = requestAnimationFrame(loop);
 
     return {
       destroy() {
-        cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(tipTimer);
+        cancelAnimationFrame(raf); clearTimeout(tipTimer);
+        if (ro) ro.disconnect(); else { removeEventListener('resize', resize); removeEventListener('orientationchange', resize); }
         removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', clearKeys);
         ents.forEach(e => { e.tex.dispose(); e.mat.dispose(); });
         renderer.dispose();
