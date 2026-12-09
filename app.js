@@ -9,7 +9,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const enc = encodeURIComponent;
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pad = n => String(n).padStart(3, '0');
 
   // All prices are Malaysian ringgit.
@@ -17,8 +17,8 @@
   const fmt = n => (n === '' || n == null || !isFinite(Number(n))) ? '' : MYR.format(Number(n));
 
   const store = {
-    get(k, d) { try { const v = localStorage.getItem('cg:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem('cg:' + k, JSON.stringify(v)); } catch { /* private mode */ } }
+    get(k, d) { try { const v = localStorage.getItem('cg:' + k); return v == null ? d : JSON.parse(v); } catch (err) { return d; } },
+    set(k, v) { try { localStorage.setItem('cg:' + k, JSON.stringify(v)); } catch (err) { /* private mode */ } }
   };
 
   const byId = id => items.find(i => i.id === id);
@@ -26,8 +26,9 @@
   const collName = it => (coll(it.collection) || {}).name || '';
 
   let wish = store.get('wish', []).filter(byId);
-  let view = store.get('view', 'gallery');
-  let sway = store.get('sway', !matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;   // the cards always sway, unless the device itself asks for less motion
+  try { localStorage.removeItem('cg:view'); localStorage.removeItem('cg:sway'); } catch (err) { /* ignore */ }
+  let tearing = false, arrival = null;
   let current = null;        // the active line controller
   let renderedHash = null;   // what the page behind the overlay is showing
   let pageTitle = document.title;
@@ -35,7 +36,7 @@
   /* ---------- images ---------- */
   function placeholder(t) {
     let h = 0; for (const c of String(t)) h = (h * 31 + c.charCodeAt(0)) % 360;
-    const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 400'><rect width='300' height='400' fill='hsl(${h} 38% 84%)'/><circle cx='150' cy='165' r='64' fill='hsl(${(h + 45) % 360} 45% 66%)'/><circle cx='150' cy='165' r='26' fill='hsl(${h} 40% 92%)'/><text x='150' y='350' font-family='sans-serif' font-size='18' text-anchor='middle' fill='hsl(${h} 25% 28%)'>${esc(t)}</text></svg>`;
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='300' height='400' viewBox='0 0 300 400'><rect width='300' height='400' fill='hsl(${h} 38% 84%)'/><circle cx='150' cy='165' r='64' fill='hsl(${(h + 45) % 360} 45% 66%)'/><circle cx='150' cy='165' r='26' fill='hsl(${h} 40% 92%)'/><text x='150' y='350' font-family='sans-serif' font-size='18' text-anchor='middle' fill='hsl(${h} 25% 28%)'>${esc(t)}</text></svg>`;
     return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
   }
   function mkImg(p) {
@@ -59,7 +60,7 @@
       pic: { title: c.name, image: c.cover || (mine[0] && mine[0].image) || '' },
       title: c.name,
       meta: [mine.length + (mine.length === 1 ? ' piece' : ' pieces')],
-      open: () => { location.hash = '#/c/' + enc(c.id); }
+      open: el => tearInto(el, '#/c/' + enc(c.id))
     };
   };
 
@@ -67,7 +68,7 @@
   function createLine(host, entries, cb) {
     const n = entries.length;
     let S = 1, K = n, pos = 0, vel = 0, snap = null, drag = null, raf = 0, last = performance.now();
-    let els = [], xs = [], centerIdx = -1;
+    let els = [], xs = [], centerIdx = -1, held = null, locked = false;
 
     const rope = document.createElement('div');
     rope.className = 'rope';
@@ -116,8 +117,9 @@
         x = ((x + total / 2) % total + total) % total - total / 2;   // wrap = endless loop
         const d = Math.abs(x) / S;
         if (d < bd) { bd = d; best = j; }
-        const r = lean * (1 - Math.min(d, 2) * 0.2) + (sway ? Math.sin(t * 1.4 + j * 1.7) * 1.8 : 0);
+        const r = lean * (1 - Math.min(d, 2) * 0.2) + (calm ? 0 : Math.sin(t * 1.4 + j * 1.7) * 1.8);
         const el = els[j];
+        if (el === held) { xs[j] = x; continue; }           // a torn-off card stays exactly where it was
         el.style.transform = `translate3d(${x.toFixed(1)}px,0,0) rotate(${r.toFixed(2)}deg) scale(${(1 - Math.min(d, 2) * 0.06).toFixed(3)})`;
         el.style.opacity = (1 - Math.min(d, 3) * 0.14).toFixed(2);
         xs[j] = x;
@@ -131,10 +133,10 @@
     }
 
     const down = e => {
-      if (e.button > 0) return;
+      if (e.button > 0 || locked) return;
       drag = { x: e.clientX, t: e.timeStamp, moved: 0, j: els.indexOf(e.target.closest('.sheet')) };
       snap = null; host.classList.add('grab');
-      try { host.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+      try { host.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     };
     const move = e => {
       if (!drag) return;
@@ -146,7 +148,7 @@
       if (!drag) return;
       const d = drag; drag = null; host.classList.remove('grab');
       if (d.moved < 6 && d.j >= 0) {                       // a tap, not a drag
-        if (Math.abs(xs[d.j]) < S / 2) { vel = 0; snap = Math.round(pos / S) * S; entries[d.j % n].open(); }
+        if (Math.abs(xs[d.j]) < S / 2) { vel = 0; snap = Math.round(pos / S) * S; entries[d.j % n].open(els[d.j]); }
         else { vel = 0; snap = pos + xs[d.j]; }            // bring that sheet to the middle
         return;
       }
@@ -154,6 +156,7 @@
     };
     const wheel = e => {
       e.preventDefault();
+      if (locked) return;
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       vel = Math.max(-3500, Math.min(3500, vel + d * 5)); snap = null;
     };
@@ -166,16 +169,22 @@
 
     build();
     let rw = host.clientWidth, rh = host.clientHeight;
-    const ro = new ResizeObserver(() => {
+    const onSize = () => {
       if (host.clientWidth !== rw || host.clientHeight !== rh) { rw = host.clientWidth; rh = host.clientHeight; build(); }
-    });
-    ro.observe(host);
+    };
+    let ro = null;
+    if (window.ResizeObserver) { ro = new ResizeObserver(onSize); ro.observe(host); }
+    else { addEventListener('resize', onSize); addEventListener('orientationchange', onSize); }   // older tablets
     raf = requestAnimationFrame(tick);
 
     return {
-      step(dir) { const base = snap !== null ? snap : Math.round(pos / S) * S; snap = base + dir * S; vel = 0; },
-      openCenter() { entries[Math.max(0, centerIdx) % n].open(); },
-      destroy() { cancelAnimationFrame(raf); ro.disconnect(); }
+      step(dir) { if (locked) return; const base = snap !== null ? snap : Math.round(pos / S) * S; snap = base + dir * S; vel = 0; },
+      openCenter() { const j = Math.max(0, centerIdx); entries[j % n].open(els[j]); },
+      lock(el) { locked = true; held = el || null; snap = null; vel = 0; drag = null; },   // freeze the line, keep one card still
+      destroy() {
+        cancelAnimationFrame(raf);
+        if (ro) ro.disconnect(); else { removeEventListener('resize', onSize); removeEventListener('orientationchange', onSize); }
+      }
     };
   }
 
@@ -196,12 +205,6 @@
     return m;
   }
 
-  function syncBar() {
-    $('#swayBtn').setAttribute('aria-pressed', String(sway));
-    $('#swayBtn').disabled = view === 'list';
-    $$('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === view));
-  }
-
   function showEntries(entries, o = {}) {
     const m = setPage('line', o.chip);
     document.title = (o.title ? o.title + ' | ' : '') + (site.name || 'Craft gallery');
@@ -210,18 +213,6 @@
     if (!entries.length) {
       m.insertAdjacentHTML('beforeend', '<p class="empty">Nothing hangs here yet. Add items to this collection in data/shop.js.</p>');
       counter.textContent = '000 / 000'; hint.textContent = '';
-    } else if (view === 'list') {
-      const ul = document.createElement('ul'); ul.className = 'list';
-      entries.forEach((e, i) => {
-        const li = document.createElement('li'), b = document.createElement('button');
-        b.type = 'button';
-        const th = document.createElement('span'); th.className = 'thumb'; th.append(mkImg(e.pic));
-        b.append(th);
-        b.insertAdjacentHTML('beforeend', `<span class="n">${pad(i + 1)}</span><span class="t">${esc(e.title)}</span><span class="s">${esc(e.meta.join(', '))}</span>`);
-        b.onclick = e.open; li.append(b); ul.append(li);
-      });
-      m.append(ul);
-      counter.textContent = pad(entries.length) + ' total'; hint.textContent = 'Select a row to open it';
     } else {
       const st = document.createElement('div'); st.className = 'stage'; m.append(st);
       hint.textContent = 'Drag to run the line. Tap the middle sheet to open it.';
@@ -229,7 +220,74 @@
         onCenter: i => { counter.textContent = `${pad(i + 1)} / ${pad(entries.length)}`; }
       });
     }
-    syncBar();
+    if (arrival) arrive(m, $('.stage', m));
+  }
+
+  /* ---------- tearing a collection card off the line and flying into it ---------- */
+  // 1. the card is ripped from its peg (a ragged strip stays behind), 2. it drops, 3. the whole view is pulled
+  // towards it until the card fills the screen, 4. the collection opens out of that picture.
+  function tearInto(sheet, hash) {
+    const stage = sheet && sheet.parentElement;
+    const go = () => { location.hash = hash; };
+    if (tearing || calm || !stage || !sheet.animate || !current || !current.lock) { go(); return; }
+    tearing = true;
+    current.lock(sheet);                                       // freeze the line; the chosen card stays where it hangs
+    document.body.classList.add('tearing');
+    const sr = stage.getBoundingClientRect(), paper = $('.paper', sheet), pr = paper.getBoundingClientRect();
+    const cx = pr.left - sr.left + pr.width / 2, cy = pr.top - sr.top + pr.height / 2;
+    const ty = 14 + Math.round(paper.offsetHeight * 0.09);     // a ragged tear line near the top of the card
+    const jag = [];
+    for (let i = 0; i <= 14; i++) jag.push([i * 100 / 14, ty + (i % 2 ? 5 : -5) + ((i * 37) % 7) - 3]);
+    const pts = jag.map(p => `${p[0].toFixed(1)}% ${p[1]}px`), last = jag[14][1];
+    const scrap = `polygon(-30% -60px, 130% -60px, 130% ${last}px, ${pts.slice().reverse().join(',')}, -30% ${jag[0][1]}px)`;
+    const card = `polygon(-30% ${jag[0][1]}px, ${pts.join(',')}, 130% ${last}px, 130% 150%, -30% 150%)`;
+    const clip = (el, v) => { el.style.webkitClipPath = v; el.style.clipPath = v; };
+
+    const ghost = sheet.cloneNode(true);                       // the card that comes away
+    ghost.classList.add('ghost-sheet');
+    clip(ghost, card);
+    clip(sheet, scrap);                                        // the strip left hanging on the peg
+    sheet.classList.add('torn');
+    const wrap = document.createElement('div');
+    wrap.className = 'ghost';
+    wrap.style.transformOrigin = `${cx}px ${cy}px`;
+    wrap.append(ghost); stage.append(wrap);
+
+    const sw = stage.clientWidth, sh = stage.clientHeight;
+    const S = Math.max(sw / (pr.width * 0.9), sh / (pr.height * 0.9)) * 1.04;   // enough zoom for the picture to fill the stage
+    wrap.animate([
+      { transform: 'translateY(0) rotate(0deg)', offset: 0 },
+      { transform: 'translateY(-4px) rotate(-1.4deg)', offset: 0.14 },                  // tug
+      { transform: 'translateY(-8px) rotate(1.8deg)', offset: 0.26 },                   // tug the other way
+      { transform: 'translateY(16px) rotate(5deg) scale(1.03)', offset: 0.45 },         // rips free and drops
+      { transform: 'translateY(34px) rotate(3deg) scale(1.06)', offset: 1 }
+    ], { duration: 900, easing: 'ease-out', fill: 'forwards' });
+    stage.classList.add('leaving');                            // everything else fades while the view is pulled in
+    stage.style.transformOrigin = `${cx}px ${cy}px`;
+    stage.animate([
+      { transform: 'translate(0px, 0px) scale(1)' },
+      { transform: `translate(${sw / 2 - cx}px, ${sh / 2 - cy}px) scale(${S})` }
+    ], { duration: 740, delay: 340, easing: 'cubic-bezier(.55,0,.2,1)', fill: 'forwards' });
+
+    const img = $('.paper img', sheet);
+    setTimeout(() => { arrival = { src: img ? (img.currentSrc || img.src) : '' }; go(); }, 1090);
+    setTimeout(() => {                                         // safety net: never leave the page stuck zoomed in
+      if (arrival || tearing) { arrival = null; tearing = false; document.body.classList.remove('tearing'); }
+    }, 3500);
+  }
+  // The new collection opens out of the picture we were flying into.
+  function arrive(main, stage) {
+    const a = arrival; arrival = null;
+    const veil = document.createElement('div');
+    veil.className = 'veil';
+    const im = new Image(); im.alt = ''; im.src = a.src; veil.append(im);
+    main.append(veil);
+    const done = () => { veil.remove(); document.body.classList.remove('tearing'); tearing = false; };
+    if (!veil.animate) { done(); return; }
+    if (stage && stage.animate) stage.animate([{ opacity: 0, transform: 'scale(1.16)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, easing: 'cubic-bezier(.2,.7,.2,1)' });
+    const f = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, delay: 80, easing: 'ease-out', fill: 'forwards' });
+    f.onfinish = done;
+    setTimeout(done, 1400);
   }
 
   /* ---------- pages ---------- */
@@ -404,7 +462,7 @@
   }
 
   /* ---------- routing ---------- */
-  const parts = h => h.replace(/^#\/?/, '').split('/').map(s => { try { return decodeURIComponent(s); } catch { return s; } });
+  const parts = h => h.replace(/^#\/?/, '').split('/').map(s => { try { return decodeURIComponent(s); } catch (err) { return s; } });
 
   function render(h) {
     const [a, b] = parts(h);
@@ -435,11 +493,6 @@
   $('#brand').textContent = site.name || 'Craft gallery';
   $('#searchBtn').onclick = openSearch;
   $('#menuBtn').onclick = openMenu;
-  $('#bar').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'swayBtn') { sway = !sway; store.set('sway', sway); syncBar(); }
-    else if (b.dataset.view) { view = b.dataset.view; store.set('view', view); route(true); }
-  });
   addEventListener('hashchange', () => route(false));
   addEventListener('keydown', e => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSearch(); return; }
