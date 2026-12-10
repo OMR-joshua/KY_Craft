@@ -69,12 +69,16 @@ main { position: relative; min-height: 0; display: flex; flex-direction: column;
 .hint { color: var(--mute); }
 body[data-page="text"] .bar { display: none; }
 
-/* tearing a collection card off the line and flying into it */
-body.tearing main { overflow: hidden; }
-.ghost { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-.stage.leaving > .sheet, .stage.leaving > .rope { opacity: 0 !important; transition: opacity .45s ease .3s; }
-.veil { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; pointer-events: none; background: var(--mount); }
-.veil img { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* dropping a collection card and falling into the collection */
+body.falling main { overflow: hidden; }
+.ghost { position: absolute; z-index: 5; pointer-events: none; }
+.fall { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 6; overflow: hidden; pointer-events: none; }
+.fall .haze, .fall .st { position: absolute; top: 0; right: 0; bottom: 0; left: 0; opacity: 0; }
+.fall .haze { background: var(--wall); }
+.fall .st { -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px var(--p)); mask-image: repeating-linear-gradient(90deg, #000 0 2px, transparent 2px var(--p)); }
+.fall .st1 { --p: 37px; background-image: linear-gradient(180deg, rgba(255, 255, 255, .95) 0 120px, transparent 120px); background-size: 100% 330px; }
+.fall .st2 { --p: 61px; background-image: linear-gradient(180deg, rgba(30, 36, 51, .3) 0 170px, transparent 170px); background-size: 100% 470px; }
+.fall .st3 { --p: 23px; background-image: linear-gradient(180deg, rgba(209, 48, 95, .4) 0 70px, transparent 70px); background-size: 100% 260px; }
 
 /* text pages */
 .text { width: 100%; max-width: 640px; margin: 0 auto; padding: 18px 22px 64px; display: grid; gap: 14px; }
