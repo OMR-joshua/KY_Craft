@@ -28,7 +28,7 @@
   let wish = store.get('wish', []).filter(byId);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;   // the cards always sway, unless the device itself asks for less motion
   try { localStorage.removeItem('cg:view'); localStorage.removeItem('cg:sway'); } catch (err) { /* ignore */ }
-  let tearing = false, arrival = null;
+  let falling = false, arrival = null;
   let current = null;        // the active line controller
   let renderedHash = null;   // what the page behind the overlay is showing
   let pageTitle = document.title;
@@ -60,7 +60,7 @@
       pic: { title: c.name, image: c.cover || (mine[0] && mine[0].image) || '' },
       title: c.name,
       meta: [mine.length + (mine.length === 1 ? ' piece' : ' pieces')],
-      open: el => tearInto(el, '#/c/' + enc(c.id))
+      open: el => fallInto(el, '#/c/' + enc(c.id))
     };
   };
 
@@ -223,71 +223,92 @@
     if (arrival) arrive(m, $('.stage', m));
   }
 
-  /* ---------- tearing a collection card off the line and flying into it ---------- */
-  // 1. the card is ripped from its peg (a ragged strip stays behind), 2. it drops, 3. the whole view is pulled
-  // towards it until the card fills the screen, 4. the collection opens out of that picture.
-  function tearInto(sheet, hash) {
-    const stage = sheet && sheet.parentElement;
+  /* ---------- letting a collection card drop, and falling into the collection ---------- */
+  // The peg lets go and the card drops. The view chases it down, faster and faster, until the surroundings
+  // are only streaks; the collection then rises out of that speed and settles.
+  function speedLines() {
+    const f = document.createElement('div');
+    f.className = 'fall';
+    f.innerHTML = '<div class="haze"></div><div class="st st1"></div><div class="st st2"></div><div class="st st3"></div>';
+    return f;
+  }
+  const RUSH = 'cubic-bezier(.6,.05,.9,.45)';            // strong ease-in: gravity, always speeding up
+  function fallInto(sheet, hash) {
+    const stage = sheet && sheet.parentElement, main = stage && stage.parentElement;
     const go = () => { location.hash = hash; };
-    if (tearing || calm || !stage || !sheet.animate || !current || !current.lock) { go(); return; }
-    tearing = true;
-    current.lock(sheet);                                       // freeze the line; the chosen card stays where it hangs
-    document.body.classList.add('tearing');
-    const sr = stage.getBoundingClientRect(), paper = $('.paper', sheet), pr = paper.getBoundingClientRect();
-    const cx = pr.left - sr.left + pr.width / 2, cy = pr.top - sr.top + pr.height / 2;
-    const ty = 14 + Math.round(paper.offsetHeight * 0.09);     // a ragged tear line near the top of the card
-    const jag = [];
-    for (let i = 0; i <= 14; i++) jag.push([i * 100 / 14, ty + (i % 2 ? 5 : -5) + ((i * 37) % 7) - 3]);
-    const pts = jag.map(p => `${p[0].toFixed(1)}% ${p[1]}px`), last = jag[14][1];
-    const scrap = `polygon(-30% -60px, 130% -60px, 130% ${last}px, ${pts.slice().reverse().join(',')}, -30% ${jag[0][1]}px)`;
-    const card = `polygon(-30% ${jag[0][1]}px, ${pts.join(',')}, 130% ${last}px, 130% 150%, -30% 150%)`;
-    const clip = (el, v) => { el.style.webkitClipPath = v; el.style.clipPath = v; };
+    if (falling || calm || !main || !sheet.animate || !current || !current.lock) { go(); return; }
+    falling = true;
+    current.lock(sheet);                                       // freeze the line; the chosen card is the only thing that moves
+    document.body.classList.add('falling');
+    const mr = main.getBoundingClientRect(), sr = stage.getBoundingClientRect(), paper = $('.paper', sheet), pr = paper.getBoundingClientRect();
+    const cx = pr.left - sr.left + pr.width / 2, cy = pr.top - sr.top + pr.height / 2, sh = stage.clientHeight;
 
-    const ghost = sheet.cloneNode(true);                       // the card that comes away
-    ghost.classList.add('ghost-sheet');
-    clip(ghost, card);
-    clip(sheet, scrap);                                        // the strip left hanging on the peg
-    sheet.classList.add('torn');
+    // The card that falls: a copy without its peg, in a layer of its own so the view can rush past it.
+    const ghost = sheet.cloneNode(true);
+    const gpeg = $('.clip', ghost); if (gpeg) gpeg.remove();
     const wrap = document.createElement('div');
     wrap.className = 'ghost';
-    wrap.style.transformOrigin = `${cx}px ${cy}px`;
-    wrap.append(ghost); stage.append(wrap);
-
-    const sw = stage.clientWidth, sh = stage.clientHeight;
-    const S = Math.max(sw / (pr.width * 0.9), sh / (pr.height * 0.9)) * 1.04;   // enough zoom for the picture to fill the stage
+    wrap.style.cssText = `left:${sr.left - mr.left}px;top:${sr.top - mr.top}px;width:${stage.clientWidth}px;height:${sh}px;` +
+      `transform-origin:${cx}px ${cy}px;--w:${stage.style.getPropertyValue('--w')};--rope:${stage.style.getPropertyValue('--rope')}`;
+    wrap.append(ghost); main.append(wrap);
+    paper.style.visibility = 'hidden'; $('figcaption', sheet).style.visibility = 'hidden';   // only the empty peg stays on the rope
+    const peg = $('.clip', sheet);
+    if (peg) {                                                 // the peg springs open and swings
+      peg.style.transformOrigin = '50% 15%';
+      peg.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(34deg)' }, { transform: 'rotate(-14deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(0deg)' }], { duration: 600, easing: 'ease-out' });
+    }
     wrap.animate([
-      { transform: 'translateY(0) rotate(0deg)', offset: 0 },
-      { transform: 'translateY(-4px) rotate(-1.4deg)', offset: 0.14 },                  // tug
-      { transform: 'translateY(-8px) rotate(1.8deg)', offset: 0.26 },                   // tug the other way
-      { transform: 'translateY(16px) rotate(5deg) scale(1.03)', offset: 0.45 },         // rips free and drops
-      { transform: 'translateY(34px) rotate(3deg) scale(1.06)', offset: 1 }
-    ], { duration: 900, easing: 'ease-out', fill: 'forwards' });
-    stage.classList.add('leaving');                            // everything else fades while the view is pulled in
+      { transform: 'translateY(0) rotate(0deg) scale(1, 1)', filter: 'blur(0px)', offset: 0 },
+      { transform: 'translateY(-5px) rotate(-2deg) scale(1, 1)', filter: 'blur(0px)', offset: 0.1 },       // the peg lets go
+      { transform: 'translateY(12px) rotate(3deg) scale(1.01, 1.04)', filter: 'blur(0px)', offset: 0.35 },
+      { transform: 'translateY(26px) rotate(-2deg) scale(1.02, 1.12)', filter: 'blur(1px)', offset: 0.7 },  // stretching with speed
+      { transform: 'translateY(40px) rotate(1deg) scale(1.03, 1.24)', filter: 'blur(3px)', offset: 1 }
+    ], { duration: 1000, easing: 'ease-in', fill: 'forwards' });
+
+    // The view follows the card down: the whole line is pulled upwards past it, ever faster and blurrier.
     stage.style.transformOrigin = `${cx}px ${cy}px`;
     stage.animate([
-      { transform: 'translate(0px, 0px) scale(1)' },
-      { transform: `translate(${sw / 2 - cx}px, ${sh / 2 - cy}px) scale(${S})` }
-    ], { duration: 740, delay: 340, easing: 'cubic-bezier(.55,0,.2,1)', fill: 'forwards' });
+      { transform: 'translateY(0) scaleY(1)', filter: 'blur(0px)' },
+      { transform: `translateY(${-sh * 2.6}px) scaleY(2)`, filter: 'blur(10px)' }
+    ], { duration: 860, delay: 140, easing: RUSH, fill: 'forwards' });
 
-    const img = $('.paper img', sheet);
-    setTimeout(() => { arrival = { src: img ? (img.currentSrc || img.src) : '' }; go(); }, 1090);
-    setTimeout(() => {                                         // safety net: never leave the page stuck zoomed in
-      if (arrival || tearing) { arrival = null; tearing = false; document.body.classList.remove('tearing'); }
+    // Speed lines and a haze take over, so nothing is recognisable by the time we arrive.
+    const fall = speedLines(); main.append(fall);
+    const lines = [['.st1', 5200], ['.st2', 7600], ['.st3', 10400]];
+    lines.forEach(([sel, dist]) => {
+      const el = $(sel, fall);
+      el.animate([{ backgroundPosition: '0 0' }, { backgroundPosition: `0 ${-dist}px` }], { duration: 1000, easing: RUSH, fill: 'forwards' });
+      el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.2 }, { opacity: 1 }], { duration: 1000, fill: 'forwards' });
+    });
+    $('.haze', fall).animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 0.95 }], { duration: 1000, fill: 'forwards' });
+
+    setTimeout(() => { arrival = true; go(); }, 1000);
+    setTimeout(() => {                                         // safety net: never leave the page stuck mid-fall
+      if (falling) {
+        arrival = null; falling = false; document.body.classList.remove('falling');
+        $$('.fall, .ghost').forEach(e => e.remove());
+        const st = $('.stage'); if (st) st.getAnimations().forEach(a => a.cancel());
+      }
     }, 3500);
   }
-  // The new collection opens out of the picture we were flying into.
+  // The new collection rises out of the speed and settles.
   function arrive(main, stage) {
-    const a = arrival; arrival = null;
-    const veil = document.createElement('div');
-    veil.className = 'veil';
-    const im = new Image(); im.alt = ''; im.src = a.src; veil.append(im);
-    main.append(veil);
-    const done = () => { veil.remove(); document.body.classList.remove('tearing'); tearing = false; };
-    if (!veil.animate) { done(); return; }
-    if (stage && stage.animate) stage.animate([{ opacity: 0, transform: 'scale(1.16)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, easing: 'cubic-bezier(.2,.7,.2,1)' });
-    const f = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, delay: 80, easing: 'ease-out', fill: 'forwards' });
-    f.onfinish = done;
-    setTimeout(done, 1400);
+    arrival = null;
+    const fall = speedLines(); main.append(fall);
+    const done = () => { fall.remove(); document.body.classList.remove('falling'); falling = false; };
+    if (!fall.animate) { done(); return; }
+    [['.st1', 2600], ['.st2', 3800], ['.st3', 5200]].forEach(([sel, dist]) => {
+      const el = $(sel, fall);
+      el.animate([{ backgroundPosition: '0 0' }, { backgroundPosition: `0 ${-dist}px` }], { duration: 800, easing: 'cubic-bezier(.1,.75,.2,1)', fill: 'forwards' });   // braking
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: 'ease-out', fill: 'forwards' });
+    });
+    const hz = $('.haze', fall).animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: 750, delay: 60, easing: 'ease-out', fill: 'forwards' });
+    if (stage && stage.animate) stage.animate([
+      { transform: 'translateY(42%) scaleY(1.5)', filter: 'blur(10px)' },
+      { transform: 'translateY(0) scaleY(1)', filter: 'blur(0px)' }
+    ], { duration: 850, easing: 'cubic-bezier(.1,.75,.2,1)' });
+    hz.onfinish = done;
+    setTimeout(done, 1500);
   }
 
   /* ---------- pages ---------- */
