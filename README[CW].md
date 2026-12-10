@@ -12,7 +12,7 @@ There is no build step and no database. It is plain HTML, CSS and JavaScript, so
 - **Collection colours.** Add `color: "#c62f2f"` to a collection and its name appears in that colour on the close-up page.
 - **Colour options.** Items with a `colors` list show swatches when looked at closely, and the piece changes colour on the wall.
 - **Directory menu.** The Menu button lists the whole hall, each collection's own hall, the endless line, collections, wishlist and info.
-- **Endless line.** The flat view (`#/line`): the set loops forever in both directions, with inertia, and the cards always sway gently on the line (only a device set to "reduce motion" turns that off). On the Collections line, tapping a collection card tears it off its peg, pulls the view into it, and opens that collection.
+- **Endless line.** The flat view (`#/line`): the set loops forever in both directions, with inertia, and the cards always sway gently on the line (only a device set to "reduce motion" turns that off). On the Collections line, tapping a collection card makes its peg let go: the card drops, the view chases it down faster and faster until everything blurs into streaks, and then that collection rises out of the speed.
 - **Your own collections.** Add any collections (Lunar New Year, Flower collection, and so on). They appear as filter chips and as their own line under Collections.
 - **Prices in RM.** Written as plain numbers, shown as RM45.00.
 - **Ordering.** The Order button opens a WhatsApp message (or an email) already filled in with the piece and price.
@@ -101,4 +101,4 @@ js/hall.js        the 3D exhibition hall
 
 - Checkout is by message (WhatsApp or email), because a static site cannot take card payments by itself. If you later want online payment, Stripe Payment Links or a Malaysian gateway such as Billplz or SenangPay can be linked from the Order button.
 - The wishlist is saved in each visitor's browser only.
-- Three.js is included in `js/vendor/three.min.js` (MIT licence, r128), so the hall does not depend on an outside server and works on slow or restricted phone connections.
+- Three.js is included in `js/vendor/three.min.js` (MIT licence, r128), so the hall does not depend on an outside server and works on slow or restricted phone connections. Keep it at `js/vendor/three.min.js` (create the `vendor` folder inside `js`). If the file is missing or in the wrong folder, the hall also looks in `js/` and the project root, then falls back to a public copy online, and if all of that fails it tells you exactly where it looked.
