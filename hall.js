@@ -26,7 +26,7 @@
     im.onload = () => res(im); im.onerror = () => res(null); im.src = src;
   });
 
-  function mount(host, list, ctx) {
+  function build(host, list, ctx) {
     const THREE = window.THREE;
     host.innerHTML = '';
     const root = document.createElement('div');
@@ -37,7 +37,8 @@
       root.innerHTML = `<p class="empty">${ctx.esc(msg)} <a href="#/line">Open the endless line instead</a>.${why ? `<br><small>${ctx.esc(why)}</small>` : ''}</p>`;
       return { destroy() { root.remove(); } };
     };
-    if (!THREE) return fail('The 3D hall could not load.', 'The file js/vendor/three.min.js was not found.');
+    if (!THREE) return fail('The 3D hall could not start because its library (three.min.js) could not be loaded.',
+      'Looked in: ' + (threeTried.length ? threeTried.join(', ') : 'js/vendor/three.min.js') + '. Put the file three.min.js in the folder js/vendor/ of your project.');
     // Some phones and tablets refuse smooth edges (antialiasing); try again without before giving up.
     let renderer = null, why = '';
     [true, false].some(aa => {
@@ -509,6 +510,50 @@
         root.remove();
       }
     };
+  }
+
+  /* ---------- finding Three.js ---------- */
+  // index.html loads js/vendor/three.min.js. If that file is missing or in the wrong folder, try the other
+  // likely places and finally public copies, so the hall still opens.
+  const THREE_SOURCES = [
+    'js/vendor/three.min.js', 'js/three.min.js', 'three.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+    'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'
+  ];
+  let threeState = window.THREE ? 'ready' : 'idle';
+  const threeWaiters = [], threeTried = [];
+  function ensureThree(cb) {
+    if (window.THREE) { cb(true); return; }
+    if (threeState === 'failed') { cb(false); return; }
+    threeWaiters.push(cb);
+    if (threeState === 'loading') return;
+    threeState = 'loading';
+    let i = 0;
+    const finish = ok => { threeState = ok ? 'ready' : 'failed'; threeWaiters.splice(0).forEach(f => f(ok)); };
+    const next = () => {
+      if (window.THREE) { finish(true); return; }
+      if (i >= THREE_SOURCES.length) { finish(false); return; }
+      const src = THREE_SOURCES[i++], s = document.createElement('script');
+      const miss = () => { threeTried.push(src); next(); };
+      s.onload = () => { if (window.THREE) finish(true); else miss(); };   // a file that loads but is not Three.js counts as missing
+      s.onerror = miss;
+      s.src = src;
+      document.head.append(s);
+    };
+    next();
+  }
+  if (!window.THREE) ensureThree(function () { /* start looking right away */ });
+
+  function mount(host, list, ctx) {
+    if (window.THREE) return build(host, list, ctx);
+    host.innerHTML = '';
+    const wait = document.createElement('div');
+    wait.className = 'hall';
+    wait.innerHTML = '<p class="empty">Opening the hall…</p>';
+    host.append(wait);
+    let inner = null, dead = false;
+    ensureThree(() => { if (!dead) inner = build(host, list, ctx); });   // build() shows the reason if it still failed
+    return { destroy() { dead = true; if (inner) inner.destroy(); else wait.remove(); } };
   }
 
   window.CGHall = { mount };
