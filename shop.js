@@ -36,8 +36,8 @@
 window.SHOP = {
 
   site: {
-    name: "My Craft Studio",
-    artist: "Your Name",
+    name: "Ky Craft Studio",
+    artist: "May",
     about:
       "Write a few lines about yourself and how you make your crafts.\n\n" +
       "A blank line starts a new paragraph.",
@@ -49,8 +49,8 @@ window.SHOP = {
 
     // How customers order. Fill in at least one.
     // WhatsApp: country code + number, digits only (Malaysia: 60 then the number without the leading 0).
-    whatsapp: "60123456789",
-    email: "",
+    whatsapp: "60122011577",
+    email: "cky1577@gmail.com",
     instagram: "https://instagram.com/your_handle"
   },
 
